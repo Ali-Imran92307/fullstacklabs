@@ -1,0 +1,555 @@
+import React, { useState } from 'react';
+
+const initialProducts = [
+  {
+    id: 1,
+    name: 'Cedar incense holder',
+    category: 'home',
+    price: 34,
+    image:
+      'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=800&q=85',
+  },
+  {
+    id: 2,
+    name: 'Linen market tote',
+    category: 'wear',
+    price: 42,
+    image:
+      'https://images.unsplash.com/photo-1594223274512-ad4803739b7c?auto=format&fit=crop&w=800&q=85',
+  },
+  {
+    id: 3,
+    name: 'Sienna ceramic mug',
+    category: 'home',
+    price: 28,
+    image:
+      'https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=800&q=85',
+  },
+  {
+    id: 4,
+    name: 'The Sunday notebook',
+    category: 'paper',
+    price: 18,
+    image:
+      'https://images.unsplash.com/photo-1531346878377-a5be20888e57?auto=format&fit=crop&w=800&q=85',
+  },
+  {
+    id: 5,
+    name: 'Everyday wool cap',
+    category: 'wear',
+    price: 36,
+    image:
+      'https://images.unsplash.com/photo-1521369909029-2afed882baee?auto=format&fit=crop&w=800&q=85',
+  },
+  {
+    id: 6,
+    name: 'Wildflower print',
+    category: 'paper',
+    price: 24,
+    image:
+      'https://images.unsplash.com/photo-1577083552431-6e5fd01aa342?auto=format&fit=crop&w=800&q=85',
+  },
+];
+
+const categories = [
+  { id: 'all', label: 'All pieces' },
+  { id: 'home', label: 'Home' },
+  { id: 'wear', label: 'Wear' },
+  { id: 'paper', label: 'Paper & gifts' },
+];
+
+const categoryLabels = {
+  home: 'Home',
+  wear: 'Wear',
+  paper: 'Paper & gifts',
+};
+
+const money = (amount) =>
+  new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(amount);
+
+function Header({ cartCount, onOpenCart }) {
+  return (
+    <header className="site-header">
+      <a className="wordmark" href="#home" aria-label="Atelier home">
+        ATELIER <span>/ GOODS</span>
+      </a>
+      <nav className="main-nav" aria-label="Main navigation">
+        <a href="#shop">Shop</a>
+        <a href="#story">Our story</a>
+        <a href="#reviews">Reviews</a>
+      </nav>
+      <button className="cart-button" onClick={onOpenCart}>
+        Your cart <span className="cart-count">{cartCount}</span>
+      </button>
+    </header>
+  );
+}
+
+function ProductCard({ product, onAddToCart }) {
+  return (
+    <article className="product-card">
+      <div className="product-image-wrap">
+        <img className="product-image" src={product.image} alt={product.name} />
+        <button
+          className="add-button"
+          onClick={() => onAddToCart(product.id)}
+          aria-label={`Add ${product.name} to cart`}
+        >
+          +
+        </button>
+      </div>
+      <div className="product-details">
+        <div>
+          <p className="product-category">{categoryLabels[product.category]}</p>
+          <h3>{product.name}</h3>
+        </div>
+        <span className="product-price">{money(product.price)}</span>
+      </div>
+    </article>
+  );
+}
+
+function ProductForm({ onClose, onPublish }) {
+  const [name, setName] = useState('');
+  const [price, setPrice] = useState('');
+  const [category, setCategory] = useState('home');
+  const [image, setImage] = useState('');
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    onPublish({
+      name: name.trim(),
+      price: Number(price),
+      category,
+      image: image.trim(),
+    });
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={onClose}>
+      <section
+        className="product-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="product-modal-title"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">For independent makers</p>
+            <h2 id="product-modal-title">Add a product</h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close">
+            ×
+          </button>
+        </div>
+        <form className="product-form" onSubmit={handleSubmit}>
+          <label>
+            Product name
+            <input
+              autoFocus
+              required
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="Hand-thrown stoneware bowl"
+            />
+          </label>
+          <div className="form-row">
+            <label>
+              Price (USD)
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder="32.00"
+              />
+            </label>
+            <label>
+              Category
+              <select
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+              >
+                <option value="home">Home</option>
+                <option value="wear">Wear</option>
+                <option value="paper">Paper &amp; gifts</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            Image URL <span className="optional">(optional)</span>
+            <input
+              type="url"
+              value={image}
+              onChange={(event) => setImage(event.target.value)}
+              placeholder="https://..."
+            />
+          </label>
+          <div className="modal-actions">
+            <button type="button" className="button button-muted" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" className="button button-dark">
+              Publish product
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onCheckout }) {
+  const cartCount = items.reduce((count, item) => count + item.quantity, 0);
+  const subtotal = items.reduce((total, item) => {
+    const product = products.find((entry) => entry.id === item.id);
+    return total + (product ? product.price * item.quantity : 0);
+  }, 0);
+
+  return (
+    <div className="cart-backdrop" onMouseDown={onClose}>
+      <aside
+        className="cart-panel"
+        aria-label="Shopping cart"
+        onMouseDown={(event) => event.stopPropagation()}
+      >
+        <div className="cart-heading">
+          <div>
+            <p className="eyebrow">A good choice</p>
+            <h2>Your cart <span>({cartCount})</span></h2>
+          </div>
+          <button className="icon-button" onClick={onClose} aria-label="Close cart">
+            ×
+          </button>
+        </div>
+        <div className="cart-items">
+          {items.length === 0 ? (
+            <div className="empty-cart">
+              <span aria-hidden="true">✳</span>
+              <p>Your cart is waiting for something lovely.</p>
+              <button className="text-button" onClick={onClose}>
+                Browse the collection
+              </button>
+            </div>
+          ) : (
+            items.map((item) => {
+              const product = products.find((entry) => entry.id === item.id);
+              if (!product) return null;
+
+              return (
+                <article className="cart-item" key={product.id}>
+                  <img src={product.image} alt="" />
+                  <div className="cart-item-info">
+                    <div className="cart-item-top">
+                      <div>
+                        <h3>{product.name}</h3>
+                        <p>{money(product.price)}</p>
+                      </div>
+                      <button
+                        className="remove-button"
+                        onClick={() => onRemove(product.id)}
+                        aria-label={`Remove ${product.name}`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="quantity-control" aria-label="Quantity">
+                      <button
+                        onClick={() => onChangeQuantity(product.id, -1)}
+                        aria-label={`Decrease ${product.name} quantity`}
+                      >
+                        −
+                      </button>
+                      <span>{item.quantity}</span>
+                      <button
+                        onClick={() => onChangeQuantity(product.id, 1)}
+                        aria-label={`Increase ${product.name} quantity`}
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+        <div className="cart-footer">
+          <div className="subtotal-row">
+            <span>Subtotal</span>
+            <strong>{money(subtotal)}</strong>
+          </div>
+          <p>Shipping and taxes calculated at checkout.</p>
+          <button
+            className="button button-dark checkout-button"
+            disabled={items.length === 0}
+            onClick={onCheckout}
+          >
+            Place your order <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function App() {
+  const [products, setProducts] = useState(initialProducts);
+  const [activeCategory, setActiveCategory] = useState('all');
+  const [cart, setCart] = useState([]);
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isProductFormOpen, setIsProductFormOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [email, setEmail] = useState('');
+
+  const visibleProducts =
+    activeCategory === 'all'
+      ? products
+      : products.filter((product) => product.category === activeCategory);
+  const cartCount = cart.reduce((count, item) => count + item.quantity, 0);
+
+  function addToCart(productId) {
+    setCart((currentCart) => {
+      const existingItem = currentCart.find((item) => item.id === productId);
+      if (existingItem) {
+        return currentCart.map((item) =>
+          item.id === productId ? { ...item, quantity: item.quantity + 1 } : item,
+        );
+      }
+      return [...currentCart, { id: productId, quantity: 1 }];
+    });
+    setNotice('Added to your cart.');
+  }
+
+  function changeQuantity(productId, change) {
+    setCart((currentCart) =>
+      currentCart
+        .map((item) =>
+          item.id === productId
+            ? { ...item, quantity: item.quantity + change }
+            : item,
+        )
+        .filter((item) => item.quantity > 0),
+    );
+  }
+
+  function publishProduct(productDetails) {
+    const newProduct = {
+      ...productDetails,
+      id: Date.now(),
+      image:
+        productDetails.image ||
+        'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=800&q=85',
+    };
+    setProducts((currentProducts) => [...currentProducts, newProduct]);
+    setActiveCategory('all');
+    setIsProductFormOpen(false);
+    setNotice('Product published to the collection.');
+  }
+
+  function checkout() {
+    setCart([]);
+    setIsCartOpen(false);
+    setNotice('Order placed. Thank you for shopping thoughtfully.');
+  }
+
+  function subscribe(event) {
+    event.preventDefault();
+    setEmail('');
+    setNotice('You are on the list. Thanks for being here.');
+  }
+
+  return (
+    <>
+      <Header cartCount={cartCount} onOpenCart={() => setIsCartOpen(true)} />
+      <main id="home">
+        <section className="hero">
+          <div className="hero-copy">
+            <p className="eyebrow">Objects with a point of view</p>
+            <h1>Make room for the good stuff.</h1>
+            <p className="hero-description">
+              Small-batch essentials, made by independent makers and chosen to
+              last beyond the season.
+            </p>
+            <a className="button button-dark hero-button" href="#shop">
+              Explore the collection <span aria-hidden="true">→</span>
+            </a>
+            <div className="hero-stats">
+              <div><strong>48h</strong><span>dispatch time</span></div>
+              <div><strong>4.9/5</strong><span>maker rated</span></div>
+            </div>
+          </div>
+          <div
+            className="hero-image"
+            role="img"
+            aria-label="Thoughtful everyday objects arranged on a table"
+          />
+        </section>
+
+        <section className="shop-section section-wrap" id="shop">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">The edit</p>
+              <h2>Find your everyday favorite.</h2>
+            </div>
+            <button
+              className="button button-outline"
+              onClick={() => setIsProductFormOpen(true)}
+            >
+              <span aria-hidden="true">+</span> Add a product
+            </button>
+          </div>
+          <div className="category-filters" aria-label="Filter products by category">
+            {categories.map((category) => (
+              <button
+                className={`filter-button${activeCategory === category.id ? ' active' : ''}`}
+                key={category.id}
+                onClick={() => setActiveCategory(category.id)}
+                aria-pressed={activeCategory === category.id}
+              >
+                {category.label}
+              </button>
+            ))}
+          </div>
+          <div className="product-grid">
+            {visibleProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onAddToCart={addToCart}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section className="story-section section-wrap" id="story">
+          <div>
+            <p className="eyebrow">Why Atelier</p>
+            <h2>Less stuff.<br />More meaning.</h2>
+          </div>
+          <div className="story-copy">
+            <p>
+              We believe shopping can be a vote for considered design, fair work,
+              and the pleasure of using something beautiful every day.
+            </p>
+            <span>
+              Every item is selected for its story, its material, and the people
+              behind it. No endless scroll required.
+            </span>
+          </div>
+        </section>
+
+        <section className="reviews-section section-wrap" id="reviews">
+          <div className="reviews-heading">
+            <div>
+              <p className="eyebrow">Kind words</p>
+              <h2>Loved by good company.</h2>
+            </div>
+            <p className="review-score"><span>★★★★★</span><br />4.9 average from 380+ reviews</p>
+          </div>
+          <div className="review-grid">
+            <blockquote>
+              <span>★★★★★</span>
+              <p>“The quality is even better in person. My new favorite corner of the house.”</p>
+              <cite>— Maya R., verified buyer</cite>
+            </blockquote>
+            <blockquote>
+              <span>★★★★★</span>
+              <p>“Beautifully packed, quickly shipped, and the maker's note was such a lovely touch.”</p>
+              <cite>— Daniel K., verified buyer</cite>
+            </blockquote>
+            <blockquote>
+              <span>★★★★★</span>
+              <p>“Finally a store where I can find gifts that don't feel like an afterthought.”</p>
+              <cite>— Priya S., verified buyer</cite>
+            </blockquote>
+          </div>
+        </section>
+
+        <section className="maker-callout section-wrap">
+          <div>
+            <p className="eyebrow">For independent makers</p>
+            <h2>Have something worth sharing?</h2>
+            <p>
+              Join our small community of thoughtful makers. Add your first
+              product and let the right people find it.
+            </p>
+          </div>
+          <button
+            className="button button-dark"
+            onClick={() => setIsProductFormOpen(true)}
+          >
+            Add a product <span aria-hidden="true">→</span>
+          </button>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-main">
+          <div>
+            <a className="wordmark footer-wordmark" href="#home">ATELIER</a>
+            <p>Considered goods for the way you live.</p>
+          </div>
+          <div className="footer-links">
+            <span>Explore</span>
+            <a href="#shop">Shop all</a>
+            <a href="#story">Our story</a>
+            <a href="#reviews">Reviews</a>
+          </div>
+          <form className="newsletter-form" onSubmit={subscribe}>
+            <label htmlFor="newsletter-email">Stay in the loop</label>
+            <div>
+              <input
+                id="newsletter-email"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Your email"
+                required
+              />
+              <button type="submit">Join</button>
+            </div>
+          </form>
+        </div>
+        <div className="footer-bottom">© 2026 Atelier Goods. Made with intention.</div>
+      </footer>
+
+      {isProductFormOpen && (
+        <ProductForm
+          onClose={() => setIsProductFormOpen(false)}
+          onPublish={publishProduct}
+        />
+      )}
+      {isCartOpen && (
+        <CartPanel
+          items={cart}
+          products={products}
+          onClose={() => setIsCartOpen(false)}
+          onChangeQuantity={changeQuantity}
+          onRemove={(productId) =>
+            setCart((currentCart) =>
+              currentCart.filter((item) => item.id !== productId),
+            )
+          }
+          onCheckout={checkout}
+        />
+      )}
+      {notice && (
+        <div className="toast-message" role="status">
+          <span>{notice}</span>
+          <button onClick={() => setNotice('')} aria-label="Dismiss notification">
+            ×
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export default App;
