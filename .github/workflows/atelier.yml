@@ -78,6 +78,34 @@ jobs:
       - if: steps.registry.outcome == 'failure'
         run: echo "::warning::Registry publish failed. Download the tested image archive from this run."
 
+  pages:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency: atelier-pages
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: Build read-only lab demo
+        working-directory: labTask12
+        run: sh build-static.sh
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: labTask12/frontend/dist
+      - id: publish
+        uses: actions/deploy-pages@v4
+
   deploy:
     needs: verify
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ATELIER_DEPLOY == 'true'

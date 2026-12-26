@@ -3,7 +3,15 @@
 The React storefront uses the NestJS products API and a separate PostgreSQL
 database named `lab12`. The original lab folders are independent.
 
-## Free Render demo
+## Live lab demo
+
+[Open the demo on GitHub Pages](https://ali-imran92307.github.io/fullstacklabs/).
+After Docker verification succeeds on main, the Pages job publishes a static
+React build with a JSON snapshot of the backend seed products. The cart and
+filters work in the browser. Publishing is disabled and checkout is simulated.
+Use Docker Compose below for the full database-backed application.
+
+## Optional Render demo
 
 For a standalone, read-only demo use a free Docker web service with root
 directory `labTask12` and Dockerfile `./Dockerfile`. Leave `DB_HOST` unset.
