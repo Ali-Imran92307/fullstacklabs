@@ -24,12 +24,13 @@ jobs:
       run:
         working-directory: labTask12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Configure isolated deployment
         run: |
-          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}/atelier" >> "$GITHUB_ENV"
+          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}-atelier" >> "$GITHUB_ENV"
+          echo "BUILDX_NO_DEFAULT_ATTESTATIONS=1" >> "$GITHUB_ENV"
           echo "DB_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           bash -n deploy.sh
       - name: Build both images
@@ -53,14 +54,30 @@ jobs:
       - name: Remove isolated test stack
         if: always()
         run: docker compose down -v
+      - name: Export tested images
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          docker save "$IMAGE_PREFIX-backend:$TAG" "$IMAGE_PREFIX-frontend:$TAG" "$IMAGE_PREFIX-demo:$TAG" | gzip -1 > atelier.tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: atelier-${{ github.sha }}
+          path: labTask12/atelier.tar.gz
+          compression-level: 0
+          retention-days: 3
       - name: Publish tested images to GitHub Container Registry
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        id: registry
+        continue-on-error: ${{ vars.ATELIER_DEPLOY != 'true' }}
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker compose push backend frontend
+          docker push "$IMAGE_PREFIX-backend:$TAG"
+          docker push "$IMAGE_PREFIX-frontend:$TAG"
           docker push "$IMAGE_PREFIX-demo:$TAG"
+      - if: steps.registry.outcome == 'failure'
+        run: echo "::warning::Registry publish failed. Download the tested image archive from this run."
 
   deploy:
     needs: verify
@@ -73,7 +90,7 @@ jobs:
       packages: read
     concurrency: atelier-production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Roll out tested release over SSH
@@ -91,4 +108,4 @@ jobs:
           scp -o StrictHostKeyChecking=yes compose.yaml "$SERVER:atelier/compose-$TAG.yaml"
           scp -o StrictHostKeyChecking=yes deploy.sh "$SERVER:atelier/deploy-$TAG.sh"
           echo "$TOKEN" | ssh -o StrictHostKeyChecking=yes "$SERVER" \
-            "bash atelier/deploy-$TAG.sh ghcr.io/${GITHUB_REPOSITORY,,}/atelier $TAG $GITHUB_ACTOR"
+            "bash atelier/deploy-$TAG.sh ghcr.io/${GITHUB_REPOSITORY,,}-atelier $TAG $GITHUB_ACTOR"

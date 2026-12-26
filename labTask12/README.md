@@ -3,6 +3,14 @@
 The React storefront uses the NestJS products API and a separate PostgreSQL
 database named `lab12`. The original lab folders are independent.
 
+## Free Render demo
+
+[Deploy the blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Ali-Imran92307/fullstacklabs)
+using the free web and database plans. Render builds the combined Dockerfile
+from the same revision after CI checks pass. The public demo restricts the API
+to reads. Check the assigned HTTPS URL and its `/api/products` response.
+The [free database expires after 30 days](https://render.com/docs/free).
+
 ## Deploy with Docker Compose
 
 Run these commands from the repository root with Docker and Compose v2 installed.
@@ -26,8 +34,12 @@ data between runs. Changing the file does not rotate an existing DB password.
 [GitHub Actions](../.github/workflows/atelier.yml) builds both images on
 Lab 12 pull requests and main pushes. It deploys a temporary Compose stack,
 checks the storefront bundle, API proxy, validation and product CRUD, then
-removes the test volume. Run `node smoke.mjs` only against a fresh test stack.
-Successful main runs push both tested images to GHCR with the full commit SHA.
+checks the public demo and removes the test volume. Run `node smoke.mjs` only
+against a fresh test stack. Main runs save all three application images as
+a three-day workflow artifact. Extract the ZIP and run `docker load -i atelier.tar.gz`.
+Set `IMAGE_PREFIX=ghcr.io/ali-imran92307/fullstacklabs-atelier` and `TAG` to the
+full commit SHA in the Compose environment to run with `docker compose up --no-build`.
+The workflow also attempts GHCR publication, required for the optional SSH rollout.
 Use Actions → Atelier CI/CD → Run workflow on main to repeat a release.
 
 ### Persistent deployment
