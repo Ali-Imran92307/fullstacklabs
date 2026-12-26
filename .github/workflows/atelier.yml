@@ -1,0 +1,94 @@
+name: Atelier CI/CD
+on:
+  pull_request:
+    paths: ['labTask12/**', '.github/workflows/atelier.yml', 'render.yaml']
+  push:
+    branches: [main]
+    paths: ['labTask12/**', '.github/workflows/atelier.yml', 'render.yaml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.sha }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    defaults:
+      run:
+        working-directory: labTask12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure isolated deployment
+        run: |
+          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY,,}/atelier" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          bash -n deploy.sh
+      - name: Build both images
+        run: docker compose build
+      - name: Deploy test stack
+        run: docker compose up -d --no-build --pull missing --wait --wait-timeout 150
+      - name: Test storefront and product API
+        run: node smoke.mjs
+      - name: Test public Docker image against the same private database
+        run: |
+          docker build -t "$IMAGE_PREFIX-demo:$TAG" .
+          docker run -d --name demo --network atelier_default -p 127.0.0.1:8081:3000 \
+            -e DB_HOST=db -e DB_USER=atelier -e DB_PASSWORD "$IMAGE_PREFIX-demo:$TAG"
+          trap 'docker logs demo; docker rm -f demo' EXIT
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8081/api/products > /dev/null
+          curl -fsS http://127.0.0.1:8081/ | grep Atelier
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8081/api/products)" = 403
+      - name: Diagnose failed services
+        if: failure()
+        run: docker compose logs --tail 80
+      - name: Remove isolated test stack
+        if: always()
+        run: docker compose down -v
+      - name: Publish tested images to GitHub Container Registry
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker compose push backend frontend
+          docker push "$IMAGE_PREFIX-demo:$TAG"
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ATELIER_DEPLOY == 'true'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    concurrency: atelier-production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Roll out tested release over SSH
+        working-directory: labTask12
+        env:
+          KEY: ${{ secrets.ATELIER_SSH_KEY }}
+          HOST_KEYS: ${{ secrets.ATELIER_KNOWN_HOSTS }}
+          SERVER: ${{ secrets.ATELIER_SERVER }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p ~/.ssh
+          umask 077
+          printf '%s\n' "$KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$HOST_KEYS" > ~/.ssh/known_hosts
+          scp -o StrictHostKeyChecking=yes compose.yaml "$SERVER:atelier/compose-$TAG.yaml"
+          scp -o StrictHostKeyChecking=yes deploy.sh "$SERVER:atelier/deploy-$TAG.sh"
+          echo "$TOKEN" | ssh -o StrictHostKeyChecking=yes "$SERVER" \
+            "bash atelier/deploy-$TAG.sh ghcr.io/${GITHUB_REPOSITORY,,}/atelier $TAG $GITHUB_ACTOR"

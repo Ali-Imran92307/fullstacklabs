@@ -3,7 +3,53 @@
 The React storefront uses the NestJS products API and a separate PostgreSQL
 database named `lab12`. The original lab folders are independent.
 
-## Start the backend
+## Deploy with Docker Compose
+
+Run these commands from the repository root with Docker and Compose v2 installed.
+Set a unique, random `DB_PASSWORD` in the new file before starting the stack.
+
+```powershell
+cd labTask12
+Copy-Item .env.example .env
+notepad .env
+docker compose up -d --build --wait
+docker compose ps
+```
+
+Open [Atelier](http://localhost:8080). Nginx proxies `/api/` to NestJS.
+Only the storefront port is published and it binds to loopback. Run
+`docker compose down` to stop the stack. The catalog volume keeps product
+data between runs. Changing the file does not rotate an existing DB password.
+
+## CI/CD
+
+[GitHub Actions](../.github/workflows/atelier.yml) builds both images on
+Lab 12 pull requests and main pushes. It deploys a temporary Compose stack,
+checks the storefront bundle, API proxy, validation and product CRUD, then
+removes the test volume. Run `node smoke.mjs` only against a fresh test stack.
+Successful main runs push both tested images to GHCR with the full commit SHA.
+Use Actions → Atelier CI/CD → Run workflow on main to repeat a release.
+
+### Persistent deployment
+
+1. Prepare a Linux x86-64 host with Docker Compose v2 and a dedicated SSH
+   account with Docker access. Create `~/atelier/.env` with mode 600 and
+   set `DB_PASSWORD` using a random hex value. Keep this file on the server.
+2. Configure GitHub's production environment with secrets `ATELIER_SERVER`
+   (user@hostname), `ATELIER_SSH_KEY` (private deployment key), and
+   `ATELIER_KNOWN_HOSTS` (independently verified SSH host key line).
+   Restrict deployments to main. Set the repository Actions variable
+   `ATELIER_DEPLOY` to `true` and run the workflow.
+3. Verify on the host with `curl -f http://127.0.0.1:8080/api/products`.
+   Keep this lab private. Product writes are unauthenticated. Before public
+   access, add authorization, TLS, database backups and versioned migrations
+   in place of TypeORM schema synchronization.
+
+The deployment script records the last healthy SHA in `~/atelier/current`
+and retries that release if the new stack fails health checks. Rollback
+restores application images only. It cannot reverse database changes.
+
+## Start the backend without Docker
 
 From the repository root in PowerShell, run the following once.
 

@@ -394,10 +394,10 @@ function App() {
             </div>
             <button
               className="button button-outline"
-              disabled={loading || !!loadError}
+              disabled={loading || !!loadError || import.meta.env.VITE_PUBLIC_DEMO === 'true'}
               onClick={() => setIsProductFormOpen(true)}
             >
-              <span aria-hidden="true">+</span> Add a product
+              {import.meta.env.VITE_PUBLIC_DEMO === 'true' ? 'Demo catalog' : '+ Add a product'}
             </button>
           </div>
           <div className="category-filters" aria-label="Filter products by category">
@@ -476,7 +476,7 @@ function App() {
           </div>
         </section>
 
-        <section className="maker-callout section-wrap">
+        {import.meta.env.VITE_PUBLIC_DEMO !== 'true' && <section className="maker-callout section-wrap">
           <div>
             <p className="eyebrow">For independent makers</p>
             <h2>Have something worth sharing?</h2>
@@ -492,7 +492,7 @@ function App() {
           >
             Add a product <span aria-hidden="true">→</span>
           </button>
-        </section>
+        </section>}
       </main>
 
       <footer className="site-footer">

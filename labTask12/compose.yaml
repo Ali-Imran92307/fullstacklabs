@@ -1,0 +1,53 @@
+name: atelier
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: lab12
+      POSTGRES_USER: atelier
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in labTask12/.env}
+    volumes:
+      - catalog:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "atelier", "-d", "lab12"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ./backend
+    image: ${IMAGE_PREFIX:-atelier}-backend:${TAG:-local}
+    restart: unless-stopped
+    environment:
+      DB_HOST: db
+      DB_NAME: lab12
+      DB_USER: atelier
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      DB_SYNC: "true"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/products').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+
+  frontend:
+    build: ./frontend
+    image: ${IMAGE_PREFIX:-atelier}-frontend:${TAG:-local}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STORE_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/products"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+volumes:
+  catalog:

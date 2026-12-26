@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: atelier-lab12
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./labTask12/Dockerfile
+    dockerContext: ./labTask12
+    healthCheckPath: /api/products
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DB_HOST
+        fromDatabase: { name: atelier-lab12-db, property: host }
+      - key: DB_NAME
+        fromDatabase: { name: atelier-lab12-db, property: database }
+      - key: DB_USER
+        fromDatabase: { name: atelier-lab12-db, property: user }
+      - key: DB_PASSWORD
+        fromDatabase: { name: atelier-lab12-db, property: password }
+
+databases:
+  - name: atelier-lab12-db
+    plan: free
+    region: oregon
+    ipAllowList: []
