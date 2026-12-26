@@ -16,7 +16,7 @@ FROM node:22-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends postgresql-15 \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-ENV NODE_ENV=production PUBLIC_DEMO=true
+ENV NODE_ENV=production PUBLIC_DEMO=true READ_ONLY=true
 COPY --from=api /app/node_modules ./node_modules
 COPY --from=api /app/dist ./dist
 COPY --from=web /web/dist ./public

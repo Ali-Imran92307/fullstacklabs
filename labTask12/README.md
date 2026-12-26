@@ -6,9 +6,10 @@ database named `lab12`. The original lab folders are independent.
 ## Live lab demo
 
 [Open the demo on GitHub Pages](https://ali-imran92307.github.io/fullstacklabs/).
-After Docker verification succeeds on main, the Pages job publishes a static
-React build with a JSON snapshot of the backend seed products. The cart and
-filters work in the browser. Publishing is disabled and checkout is simulated.
+After Docker verification succeeds on main, Pages publishes the React build.
+The hosted API allows public product creation and order submission, while
+product edits and deletions are blocked. Anyone can submit these requests
+without signing in. Use authentication and rate limits before commercial use.
 Use Docker Compose below for the full database-backed application.
 
 ## Connect Pages to hosted PostgreSQL
@@ -120,4 +121,8 @@ npm run dev
 
 Open the URL printed by Vite. Publish a product and refresh the page to
 verify that the product was saved. Cart quantities are limited by stock.
-Checkout and newsletter signup are local demos.
+Checkout posts a UUID and item IDs with quantities to `POST /api/orders`.
+PostgreSQL stores the order with a timestamp, item snapshots and a total in
+USD cents. Stock decreases in the same transaction. Retrying an unchanged
+cart with the same UUID returns the original order. No payments are taken,
+shipping is not arranged, and newsletter signup is a demo.

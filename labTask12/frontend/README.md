@@ -2,8 +2,8 @@
 
 The store loads and publishes products through Lab 12's NestJS API. Product
 images and stock are saved in PostgreSQL. Filters and the cart run in React.
-Checkout and newsletter signup are demos and do not save orders, change stock
-or register email addresses.
+Checkout saves orders and deducts stock. Payment, shipping and newsletter
+registration are not implemented.
 
 ## Run locally
 

@@ -56,7 +56,8 @@ jobs:
             -D headers.txt http://127.0.0.1:8082/api/products -o catalog.json
           grep -i 'access-control-allow-origin:' headers.txt
           node -e "require('node:assert').equal(require('./catalog.json').length, 6)"
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8082/api/products)" = 403
+          node checkout-test.mjs
+          test "$(docker compose exec -T db psql -U atelier -d lab12 -Atc 'SELECT count(*) FROM orders')" = 2
       - name: Diagnose failed services
         if: failure()
         run: docker compose logs --tail 80

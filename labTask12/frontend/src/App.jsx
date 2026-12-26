@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { requestProducts } from './products.js';
+import { placeOrder, requestProducts } from './products.js';
 
 const fallbackImage =
   'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=800&q=85';
@@ -48,7 +48,7 @@ function ProductCard({ product, quantity, onAddToCart }) {
         <img className="product-image" src={product.image || fallbackImage} alt={product.name} />
         <button
           className="add-button"
-          disabled={quantity >= product.stock}
+          disabled={quantity >= product.stock || quantity >= 1000}
           onClick={() => onAddToCart(product.id)}
           aria-label={`Add ${product.name} to cart`}
         >
@@ -182,7 +182,7 @@ function ProductForm({ onClose, onPublish }) {
   );
 }
 
-function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onCheckout }) {
+function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onCheckout, saving, error }) {
   const cartCount = items.reduce((count, item) => count + item.quantity, 0);
   const subtotal = items.reduce((total, item) => {
     const product = products.find((entry) => entry.id === item.id);
@@ -190,7 +190,7 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
   }, 0);
 
   return (
-    <div className="cart-backdrop" onMouseDown={onClose}>
+    <div className="cart-backdrop" onMouseDown={saving ? undefined : onClose}>
       <aside
         className="cart-panel"
         aria-label="Shopping cart"
@@ -201,7 +201,7 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
             <p className="eyebrow">A good choice</p>
             <h2>Your cart <span>({cartCount})</span></h2>
           </div>
-          <button className="icon-button" onClick={onClose} aria-label="Close cart">
+          <button className="icon-button" disabled={saving} onClick={onClose} aria-label="Close cart">
             ×
           </button>
         </div>
@@ -230,7 +230,8 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
                       </div>
                       <button
                         className="remove-button"
-                        onClick={() => onRemove(product.id)}
+                        disabled={saving}
+                        onClick={() => onRemove(product.id, item.quantity)}
                         aria-label={`Remove ${product.name}`}
                       >
                         Remove
@@ -238,6 +239,7 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
                     </div>
                     <div className="quantity-control" aria-label="Quantity">
                       <button
+                        disabled={saving}
                         onClick={() => onChangeQuantity(product.id, -1)}
                         aria-label={`Decrease ${product.name} quantity`}
                       >
@@ -245,7 +247,7 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
                       </button>
                       <span>{item.quantity}</span>
                       <button
-                        disabled={item.quantity >= product.stock}
+                        disabled={saving || item.quantity >= product.stock || item.quantity >= 1000}
                         onClick={() => onChangeQuantity(product.id, 1)}
                         aria-label={`Increase ${product.name} quantity`}
                       >
@@ -263,13 +265,13 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
             <span>Subtotal</span>
             <strong>{money(subtotal)}</strong>
           </div>
-          <p>Shipping and taxes calculated at checkout.</p>
+          {error ? <p role="alert">{error}</p> : <p>No payment will be collected.</p>}
           <button
             className="button button-dark checkout-button"
-            disabled={items.length === 0}
+            disabled={saving || items.length === 0 || import.meta.env.VITE_PUBLIC_DEMO === 'true'}
             onClick={onCheckout}
           >
-            Place your order <span aria-hidden="true">→</span>
+            {saving ? 'Saving order…' : 'Place your order →'}
           </button>
         </div>
       </aside>
@@ -299,6 +301,9 @@ function App() {
   }, [attempt]);
   const [activeCategory, setActiveCategory] = useState('all');
   const [cart, setCart] = useState([]);
+  const [checkoutId, setCheckoutId] = useState('');
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [orderError, setOrderError] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [notice, setNotice] = useState('');
@@ -311,6 +316,8 @@ function App() {
   const cartCount = cart.reduce((count, item) => count + item.quantity, 0);
 
   function addToCart(productId) {
+    setCheckoutId('');
+    setOrderError('');
     setCart((currentCart) => {
       const existingItem = currentCart.find((item) => item.id === productId);
       if (existingItem) {
@@ -324,6 +331,8 @@ function App() {
   }
 
   function changeQuantity(productId, change) {
+    setCheckoutId('');
+    setOrderError('');
     setCart((currentCart) =>
       currentCart
         .map((item) =>
@@ -347,10 +356,25 @@ function App() {
     setNotice('Product published to the collection.');
   }
 
-  function checkout() {
-    setCart([]);
-    setIsCartOpen(false);
-    setNotice('Order placed. Thank you for shopping thoughtfully.');
+  async function checkout() {
+    if (savingOrder || !cart.length) return;
+    const key = checkoutId || crypto.randomUUID();
+    setCheckoutId(key);
+    setSavingOrder(true);
+    setOrderError('');
+    setNotice('');
+    try {
+      const order = await placeOrder(key, cart);
+      setCart([]);
+      setCheckoutId('');
+      setIsCartOpen(false);
+      setNotice(`Order #${order.id} saved · ${money(order.totalCents / 100)}`);
+      setAttempt(value => value + 1);
+    } catch (err) {
+      setOrderError(err.message);
+    } finally {
+      setSavingOrder(false);
+    }
   }
 
   function subscribe(event) {
@@ -537,11 +561,9 @@ function App() {
           products={products}
           onClose={() => setIsCartOpen(false)}
           onChangeQuantity={changeQuantity}
-          onRemove={(productId) =>
-            setCart((currentCart) =>
-              currentCart.filter((item) => item.id !== productId),
-            )
-          }
+          onRemove={(productId, quantity) => changeQuantity(productId, -quantity)}
+          saving={savingOrder}
+          error={orderError}
           onCheckout={checkout}
         />
       )}
