@@ -5,6 +5,12 @@ export class Order {
   @PrimaryGeneratedColumn()
   id!: number;
 
+  @Column({ type: 'uuid', nullable: true })
+  customerId!: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  customerEmail!: string | null;
+
   @Column({ type: 'uuid', unique: true })
   checkoutId!: string;
 

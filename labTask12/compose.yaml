@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
     environment:
       DB_HOST: db
+      ADMIN_USER_ID: ${ADMIN_USER_ID:-}
       DB_NAME: lab12
       DB_USER: atelier
       DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}

@@ -10,18 +10,13 @@ assert.ok(js.includes('/api') && !js.includes('localhost:3000'));
 const catalog = await (await fetch(url)).json();
 assert.equal(catalog.length, 6);
 
-const product = {name: 'CI notebook', price: 5.25, category: 'paper', stock: 3};
-const send = (path, method, data) => fetch(url + path, {
-  method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(data)
+const account = await fetch(base + '/api/auth/signup', {
+  method: 'POST', headers: {'Content-Type':'application/json'},
+  body: JSON.stringify({ email: 'admin@example.test', password: process.env.DB_PASSWORD }),
 });
-assert.equal((await send('', 'POST', {...product, stock: -1})).status, 400);
-const response = await send('', 'POST', product);
-assert.equal(response.status, 201);
-const path = '/' + (await response.json()).id;
-assert.equal((await send(path, 'PUT', {stock: 2})).status, 200);
-const saved = await (await fetch(url + path)).json();
-assert.equal(saved.stock, 2);
-assert.equal(saved.price, product.price);
-assert.equal((await send(path, 'DELETE')).status, 200);
-assert.equal((await fetch(url + path)).status, 404);
-console.log('Storefront, proxy, catalog, validation and product CRUD passed.');
+assert.equal(account.status, 201);
+const { user } = await account.json();
+assert.equal(user.role, 'customer');
+const { writeFileSync } = await import('node:fs');
+writeFileSync('/tmp/atelier-test-admin', user.id);
+console.log('Storefront, proxy, catalog and registration passed.');

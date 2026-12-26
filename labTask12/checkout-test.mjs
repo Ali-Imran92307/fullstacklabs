@@ -3,17 +3,33 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 
 const api = 'http://127.0.0.1:8082/api/';
-const post = (path, body) => fetch(api + path, {
-  method: 'POST', headers: { 'Content-Type': 'application/json' },
+let token = '';
+const send = (path, method = 'GET', body) => fetch(api + path, {
+  method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
   body: JSON.stringify(body),
 });
+const post = (path, body) => send(path, 'POST', body);
+const credentials = { email: 'admin@example.test', password: process.env.DB_PASSWORD };
+assert.equal((await post('products', {})).status, 401);
+assert.equal((await post('orders', {})).status, 401);
+assert.equal((await post('auth/signup', { ...credentials, role: 'admin' })).status, 400);
+assert.equal((await post('auth/login', { ...credentials, password: 'invalid-password' })).status, 401);
+const admin = await (await post('auth/login', credentials)).json();
+assert.equal(admin.user.role, 'admin');
+token = admin.token;
 const order = (items, checkoutId = randomUUID()) => post('orders', { checkoutId, items });
 const product = await post('products', { name: 'CI notebook', category: 'paper', price: 3.15, stock: 3 });
 assert.equal(product.status, 201);
 const { id } = await product.json();
 const stock = async () => (await (await fetch(api + 'products/' + id)).json()).stock;
 assert.equal(await stock(), 3);
-assert.equal((await fetch(api + 'products/' + id, { method: 'DELETE' })).status, 403);
+assert.equal((await send('products/' + id, 'PUT', { name: 'Edited' })).status, 200);
+const customer = await (await post('auth/signup', { ...credentials, email: 'shopper@example.test' })).json();
+token = customer.token;
+assert.equal((await post('products', {})).status, 403);
+assert.equal((await send('products/' + id, 'PUT', { stock: 2 })).status, 403);
+assert.equal((await send('products/' + id, 'DELETE')).status, 403);
+assert.equal((await send('orders')).status, 403);
 assert.equal((await order([])).status, 400);
 assert.equal((await order([{ id, quantity: 1, price: 0 }])).status, 400);
 assert.equal((await order([{ id, quantity: 4 }, { id: 1, quantity: 1 }])).status, 409);
@@ -31,3 +47,16 @@ const buyLast = () => order([{ id, quantity: 1 }]);
 const results = await Promise.all([buyLast(), buyLast()]);
 assert.deepEqual(results.map(r => r.status).sort(), [201, 409]);
 assert.equal(await stock(), 0);
+assert.equal((await (await send('orders/mine')).json()).length, 2);
+const other = await (await post('auth/signup', { ...credentials, email: 'other@example.test' })).json();
+token = other.token;
+assert.equal((await submit()).status, 409);
+assert.deepEqual(await (await send('orders/mine')).json(), []);
+await post('auth/logout');
+assert.equal((await send('auth/me')).status, 401);
+token = admin.token;
+assert.equal((await send('products/' + id, 'DELETE')).status, 200);
+const orders = await (await send('orders')).json();
+assert.equal(orders.length, 2);
+assert.equal(orders[0].customerEmail, customer.user.email);
+assert.equal(orders[0].items[0].name, 'Edited');

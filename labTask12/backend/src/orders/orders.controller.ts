@@ -1,4 +1,6 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { CurrentUser, SignedIn, AdminOnly } from '../auth/access.guard';
+import type { Profile } from '../auth/auth.service';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, ArrayNotEmpty, ArrayUnique, IsArray, IsInt, IsObject, IsUUID, Max, Min, ValidateNested,
@@ -35,8 +37,17 @@ export class CheckoutDto {
 export class OrdersController {
   constructor(private readonly orders: OrdersService) {}
 
+  @Get('mine')
+  @UseGuards(SignedIn)
+  mine(@CurrentUser() user: Profile) { return this.orders.list(user.id); }
+
+  @Get()
+  @UseGuards(AdminOnly)
+  all() { return this.orders.list(); }
+
   @Post()
-  create(@Body() checkout: CheckoutDto) {
-    return this.orders.place(checkout);
+  @UseGuards(SignedIn)
+  create(@Body() checkout: CheckoutDto, @CurrentUser() user: Profile) {
+    return this.orders.place(checkout, user);
   }
 }

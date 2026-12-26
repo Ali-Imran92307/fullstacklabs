@@ -3,12 +3,21 @@ import { DataSource, In } from 'typeorm';
 import { Product } from '../products/product.entity';
 import { Order } from './order.entity';
 import type { CheckoutDto } from './orders.controller';
+import type { Profile } from '../auth/auth.service';
 
 @Injectable()
 export class OrdersService {
   constructor(private readonly db: DataSource) {}
 
-  async place(input: CheckoutDto) {
+  list(customerId?: string) {
+    return this.db.getRepository(Order).find({
+      where: customerId ? { customerId } : {},
+      select: { id: true, createdAt: true, items: true, totalCents: true, customerEmail: true },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  async place(input: CheckoutDto, user: Profile) {
     const checkoutId = input.checkoutId.toLowerCase();
     const quantities = new Map(input.items.map(item => [item.id, item.quantity]));
     return this.db.transaction(async manager => {
@@ -16,7 +25,7 @@ export class OrdersService {
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [checkoutId]);
       const previous = await manager.findOneBy(Order, { checkoutId });
       if (previous) {
-        if (previous.items.length !== quantities.size ||
+        if (previous.customerId !== user.id || previous.items.length !== quantities.size ||
             previous.items.some(item => quantities.get(item.id) !== item.quantity)) {
           throw new ConflictException('Checkout ID already used for a different cart.');
         }
@@ -41,7 +50,9 @@ export class OrdersService {
       });
       const totalCents = items.reduce((sum, item) => sum + item.quantity * item.unitPriceCents, 0);
       await manager.save(products);
-      return manager.save(Order, { checkoutId, items, totalCents });
+      return manager.save(Order, {
+        checkoutId, items, totalCents, customerId: user.id, customerEmail: user.email,
+      });
     });
   }
 }

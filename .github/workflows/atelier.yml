@@ -50,6 +50,7 @@ jobs:
       - name: Verify hosted database configuration and cross-origin catalog
         run: |
           docker run -d --name hosted --network atelier_default -p 127.0.0.1:8082:3000 \
+            -e "ADMIN_USER_ID=$(cat /tmp/atelier-test-admin)" \
             -e PUBLIC_DEMO=true -e "DATABASE_URL=postgresql://atelier:$DB_PASSWORD@db:5432/lab12" "$IMAGE_PREFIX-backend:$TAG"
           trap 'docker rm -f hosted' EXIT
           curl -fsS --retry 6 --retry-all-errors --retry-delay 2 -H 'Origin: https://ali-imran92307.github.io' \

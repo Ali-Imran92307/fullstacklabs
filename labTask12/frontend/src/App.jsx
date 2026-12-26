@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { placeOrder, requestProducts } from './products.js';
+import { AuthForm, Account } from './Account.jsx';
+import { placeOrder, requestProducts, request } from './products.js';
 
 const fallbackImage =
   'https://images.unsplash.com/photo-1494438639946-1ebd1d20bf85?auto=format&fit=crop&w=800&q=85';
@@ -23,20 +24,29 @@ const money = (amount) =>
     currency: 'USD',
   }).format(amount);
 
-function Header({ cartCount, onOpenCart }) {
+function Header({ cartCount, onOpenCart, user, onAccount, onAuth, onShop, inAccount }) {
   return (
     <header className="site-header">
-      <a className="wordmark" href="#home" aria-label="Atelier home">
+      <a className="wordmark" href="#home" onClick={onShop} aria-label="Atelier home">
         ATELIER <span>/ GOODS</span>
       </a>
-      <nav className="main-nav" aria-label="Main navigation">
+      <nav onClick={onShop} className="main-nav" aria-label="Main navigation">
         <a href="#shop">Shop</a>
         <a href="#story">Our story</a>
         <a href="#reviews">Reviews</a>
       </nav>
+      <div className="account-actions">
+        {import.meta.env.VITE_PUBLIC_DEMO !== 'true' && (inAccount ?
+          <button onClick={onShop}>Shop</button> : user ?
+          <button onClick={onAccount}>{user.role === 'admin' ? 'Admin dashboard' : 'My orders'}</button> :
+          <>
+            <button onClick={() => onAuth('login')}>Log in</button>
+            <button onClick={() => onAuth('signup')}>Sign up</button>
+          </>)}
       <button className="cart-button" onClick={onOpenCart}>
         Your cart <span className="cart-count">{cartCount}</span>
       </button>
+      </div>
     </header>
   );
 }
@@ -68,13 +78,13 @@ function ProductCard({ product, quantity, onAddToCart }) {
   );
 }
 
-function ProductForm({ onClose, onPublish }) {
-  const [name, setName] = useState('');
-  const [price, setPrice] = useState('');
-  const [category, setCategory] = useState('home');
-  const [image, setImage] = useState('');
+function ProductForm({ product, onClose, onPublish }) {
+  const [name, setName] = useState(product?.name ?? '');
+  const [price, setPrice] = useState(product?.price ?? '');
+  const [category, setCategory] = useState(product?.category ?? 'home');
+  const [image, setImage] = useState(product?.image ?? '');
 
-  const [stock, setStock] = useState('1');
+  const [stock, setStock] = useState(product?.stock ?? '1');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -89,7 +99,7 @@ function ProductForm({ onClose, onPublish }) {
         price: Number(price),
         category,
         stock: Number(stock),
-        image: image.trim() || undefined,
+        image: image.trim() || null,
       });
     } catch (err) {
       setError(err.message);
@@ -108,8 +118,8 @@ function ProductForm({ onClose, onPublish }) {
       >
         <div className="modal-heading">
           <div>
-            <p className="eyebrow">For independent makers</p>
-            <h2 id="product-modal-title">Add a product</h2>
+            <p className="eyebrow">Product management</p>
+            <h2 id="product-modal-title">{product ? 'Edit product' : 'Add a product'}</h2>
           </div>
           <button className="icon-button" disabled={saving} onClick={onClose} aria-label="Close">
             ×
@@ -173,7 +183,7 @@ function ProductForm({ onClose, onPublish }) {
               Cancel
             </button>
             <button type="submit" disabled={saving} className="button button-dark">
-              {saving ? 'Publishing…' : 'Publish product'}
+              {saving ? 'Saving…' : product ? 'Save changes' : 'Publish product'}
             </button>
           </div>
         </form>
@@ -182,7 +192,7 @@ function ProductForm({ onClose, onPublish }) {
   );
 }
 
-function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onCheckout, saving, error }) {
+function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onCheckout, saving, error, user }) {
   const cartCount = items.reduce((count, item) => count + item.quantity, 0);
   const subtotal = items.reduce((total, item) => {
     const product = products.find((entry) => entry.id === item.id);
@@ -271,7 +281,7 @@ function CartPanel({ items, products, onClose, onChangeQuantity, onRemove, onChe
             disabled={saving || items.length === 0 || import.meta.env.VITE_PUBLIC_DEMO === 'true'}
             onClick={onCheckout}
           >
-            {saving ? 'Saving order…' : 'Place your order →'}
+            {saving ? 'Saving order…' : user ? 'Place your order →' : 'Log in to check out →'}
           </button>
         </div>
       </aside>
@@ -309,6 +319,54 @@ function App() {
   const [notice, setNotice] = useState('');
   const [email, setEmail] = useState('');
 
+  const [user, setUser] = useState(null);
+  const [authMode, setAuthMode] = useState('');
+  const [inAccount, setInAccount] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [resumeCart, setResumeCart] = useState(false);
+
+  function leaveAccount() {
+    setUser(null);
+    setInAccount(false);
+    setIsProductFormOpen(false);
+    setIsCartOpen(false);
+    setCart([]);
+    setCheckoutId('');
+    setOrderError('');
+  }
+
+  useEffect(() => {
+    function expired() {
+      leaveAccount();
+      setNotice('Your session expired. Please log in again.');
+    }
+    window.addEventListener('session-expired', expired);
+    const controller = new AbortController();
+    if (sessionStorage.getItem('atelier-session') && import.meta.env.VITE_PUBLIC_DEMO !== 'true') {
+      request('auth/me', { signal: controller.signal })
+        .then(setUser).catch(err => { if (!controller.signal.aborted) setNotice(err.message); });
+    }
+    return () => {
+      controller.abort();
+      window.removeEventListener('session-expired', expired);
+    };
+  }, []);
+
+  async function logout() {
+    try {
+      await request('auth/logout', { method: 'POST' });
+      sessionStorage.removeItem('atelier-session');
+      leaveAccount();
+      setNotice('Logged out.');
+    } catch (err) { setNotice(err.message); }
+  }
+
+  function showAccount(open) {
+    setNotice('');
+    setInAccount(open);
+    window.scrollTo(0, 0);
+  }
+
   const visibleProducts =
     activeCategory === 'all'
       ? products
@@ -345,18 +403,32 @@ function App() {
   }
 
   async function publishProduct(productDetails) {
-    const newProduct = await requestProducts({
-      method: 'POST',
+    const saved = await request(editing ? 'products/' + editing.id : 'products', {
+      method: editing ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(productDetails),
     });
-    setProducts((currentProducts) => [...currentProducts, newProduct]);
+    setProducts(list => editing ? list.map(p => p.id === saved.id ? saved : p) : [...list, saved]);
     setActiveCategory('all');
     setIsProductFormOpen(false);
-    setNotice('Product published to the collection.');
+    setNotice(editing ? 'Product updated.' : 'Product published.');
+  }
+
+  async function removeProduct(id) {
+    await request('products/' + id, { method: 'DELETE' });
+    setProducts(list => list.filter(product => product.id !== id));
+    setCart(list => list.filter(item => item.id !== id));
+    setCheckoutId('');
   }
 
   async function checkout() {
+    if (!user) {
+      setIsCartOpen(false);
+      setNotice('');
+      setResumeCart(true);
+      setAuthMode('login');
+      return;
+    }
     if (savingOrder || !cart.length) return;
     const key = checkoutId || crypto.randomUUID();
     setCheckoutId(key);
@@ -369,6 +441,7 @@ function App() {
       setCheckoutId('');
       setIsCartOpen(false);
       setNotice(`Order #${order.id} saved · ${money(order.totalCents / 100)}`);
+      setInAccount(false);
       setAttempt(value => value + 1);
     } catch (err) {
       setOrderError(err.message);
@@ -385,7 +458,23 @@ function App() {
 
   return (
     <>
-      <Header cartCount={cartCount} onOpenCart={() => setIsCartOpen(true)} />
+      <Header cartCount={cartCount} user={user} inAccount={inAccount}
+        onOpenCart={() => { setNotice(''); setIsCartOpen(true); }}
+        onShop={() => showAccount(false)} onAccount={() => showAccount(true)}
+        onAuth={mode => { setNotice(''); setAuthMode(mode); }} />
+      {authMode && <AuthForm initialMode={authMode}
+        onClose={() => { setAuthMode(''); setResumeCart(false); }}
+        onSuccess={account => {
+          setUser(account);
+          setAuthMode('');
+          if (resumeCart) setIsCartOpen(true);
+          else if (account.role === 'admin') showAccount(true);
+          setResumeCart(false);
+        }} />}
+      {inAccount && user ? <Account user={user} products={products} money={money}
+        catalogStatus={loading ? 'Loading…' : loadError}
+        onEdit={product => { setEditing(product); setIsProductFormOpen(true); setNotice(''); }}
+        onRemove={removeProduct} onBack={() => showAccount(false)} onLogout={logout} /> : <>
       <main id="home">
         <section className="hero">
           <div className="hero-copy">
@@ -416,13 +505,7 @@ function App() {
               <p className="eyebrow">The edit</p>
               <h2>Find your everyday favorite.</h2>
             </div>
-            <button
-              className="button button-outline"
-              disabled={loading || !!loadError || import.meta.env.VITE_PUBLIC_DEMO === 'true'}
-              onClick={() => setIsProductFormOpen(true)}
-            >
-              {import.meta.env.VITE_PUBLIC_DEMO === 'true' ? 'Demo catalog' : '+ Add a product'}
-            </button>
+
           </div>
           <div className="category-filters" aria-label="Filter products by category">
             {categories.map((category) => (
@@ -500,23 +583,7 @@ function App() {
           </div>
         </section>
 
-        {import.meta.env.VITE_PUBLIC_DEMO !== 'true' && <section className="maker-callout section-wrap">
-          <div>
-            <p className="eyebrow">For independent makers</p>
-            <h2>Have something worth sharing?</h2>
-            <p>
-              Join our small community of thoughtful makers. Add your first
-              product and let the right people find it.
-            </p>
-          </div>
-          <button
-            className="button button-dark"
-            disabled={loading || !!loadError}
-            onClick={() => setIsProductFormOpen(true)}
-          >
-            Add a product <span aria-hidden="true">→</span>
-          </button>
-        </section>}
+
       </main>
 
       <footer className="site-footer">
@@ -548,15 +615,16 @@ function App() {
         </div>
         <div className="footer-bottom">© 2026 Atelier Goods. Made with intention.</div>
       </footer>
+      </>}
 
-      {isProductFormOpen && (
-        <ProductForm
+      {user?.role === 'admin' && isProductFormOpen && (
+        <ProductForm product={editing}
           onClose={() => setIsProductFormOpen(false)}
           onPublish={publishProduct}
         />
       )}
       {isCartOpen && (
-        <CartPanel
+        <CartPanel user={user}
           items={cart}
           products={products}
           onClose={() => setIsCartOpen(false)}

@@ -854,6 +854,45 @@ h2,
   to { transform: translateY(0); opacity: 1; }
 }
 
+.account-actions, .account-row, .inventory-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.account-actions button:not(.cart-button) {
+  border: 0;
+  padding: 0.5rem 0;
+  color: var(--green);
+  font-size: .9rem;
+  font-weight: 600;
+  background: none;
+}
+
+.account-actions button:hover { text-decoration: underline; }
+.account-page { max-width: 1300px; margin: auto; padding-block: 2rem 6rem; overflow-wrap: anywhere; }
+.account-page .eyebrow { margin-top: 2.5rem; }
+.account-page h2 { margin: .5rem 0 2rem; }
+.account-row { justify-content: space-between; padding: .5rem 0; }
+.inventory-row, .order-entry { border-top: 1px solid #ccd4c9; padding: 1.25rem 0; }
+.inventory-row > div { flex: 1; min-width: 0; }
+.account-page article p { font-size: .9rem; color: var(--muted); margin: .3rem 0; }
+.account-page .danger, .product-form [role=alert] { color: #9b3023; }
+.order-entry .account-row:first-child { color: var(--green); }
+.order-entry .account-row:not(:first-child) { font-size: .92rem; }
+.account-page .text-button { flex-shrink: 0; }
+
+@media (max-width: 850px) {
+  .main-nav { display: none; }
+}
+
+@media (max-width: 520px) {
+  .site-header { flex-wrap: wrap; padding-block: .65rem; gap: .25rem; }
+  .account-actions { width: 100%; justify-content: flex-end; }
+  .account-actions .cart-button { margin-left: auto; }
+  .account-page .button { padding: .7rem; font-size: .8rem; }
+}
+
 @media (max-width: 900px) {
   .site-header {
     padding-right: 5%;

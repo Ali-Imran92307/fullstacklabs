@@ -23,6 +23,12 @@ column with `ALTER TABLE products ADD COLUMN IF NOT EXISTS image text;`.
 
 ## API
 
+Register or sign in with JSON email and password fields at `POST /api/auth/signup`
+or `POST /api/auth/login`. Use the returned token in the Authorization header
+as a Bearer token. `GET /api/auth/me` returns the current user and
+`POST /api/auth/logout` revokes the session. Only the account configured by
+`ADMIN_USER_ID` can write products and view the complete order list.
+
 Base URL: `http://localhost:3000/api/products`
 
 | Method | Path                       | Database operation         |

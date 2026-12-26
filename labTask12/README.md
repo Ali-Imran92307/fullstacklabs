@@ -7,10 +7,22 @@ database named `lab12`. The original lab folders are independent.
 
 [Open the demo on GitHub Pages](https://ali-imran92307.github.io/fullstacklabs/).
 After Docker verification succeeds on main, Pages publishes the React build.
-The hosted API allows public product creation and order submission, while
-product edits and deletions are blocked. Anyone can submit these requests
-without signing in. Use authentication and rate limits before commercial use.
-Use Docker Compose below for the full database-backed application.
+Guests can browse and build a cart. Sign up with an email address and a
+password of 10–128 characters to check out and open **My orders**. Sessions
+expire after 24 hours. Log out from the account page.
+
+## Admin setup
+
+Register an account you control. In PostgreSQL, verify its UUID in the
+`accounts` table. Set the server variable `ADMIN_USER_ID` to that UUID and
+redeploy the API. With Compose, set it in `labTask12/.env` and recreate the
+backend. Sign in again to open **Admin dashboard**. Never grant access
+based solely on an email address because signup does not verify email ownership.
+
+Only the administrator can create, edit and delete products and read
+`GET /api/orders`. Signed-in shoppers use `GET /api/orders/mine`. Existing
+guest orders stay visible only to the administrator. Deleting a product
+preserves its name and price in earlier orders.
 
 ## Connect Pages to hosted PostgreSQL
 

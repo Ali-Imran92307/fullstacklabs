@@ -6,6 +6,10 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DatabaseModule } from './database/database.module';
 import { Product } from './products/product.entity';
+import { Account, Session } from './auth/account.entity';
+import { AuthController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { SignedIn, AdminOnly } from './auth/access.guard';
 import { Order } from './orders/order.entity';
 import { OrdersController } from './orders/orders.controller';
 import { OrdersService } from './orders/orders.service';
@@ -20,10 +24,11 @@ import { RequestContextMiddleware } from './pipeline/request-context.middleware'
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
-    TypeOrmModule.forFeature([Product, Order]),
+    TypeOrmModule.forFeature([Product, Order, Account, Session]),
   ],
-  controllers: [ProductsController, OrdersController],
+  controllers: [ProductsController, OrdersController, AuthController],
   providers: [
+    AuthService, SignedIn, AdminOnly,
     ProductsService,
     OrdersService,
     { provide: APP_GUARD, useClass: RequestContextGuard },
@@ -35,6 +40,6 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(RequestContextMiddleware)
-      .forRoutes(ProductsController, OrdersController);
+      .forRoutes(ProductsController, OrdersController, AuthController);
   }
 }
