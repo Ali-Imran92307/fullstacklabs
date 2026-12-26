@@ -39,11 +39,10 @@ jobs:
         run: docker compose up -d --no-build --pull missing --wait --wait-timeout 150
       - name: Test storefront and product API
         run: node smoke.mjs
-      - name: Test public Docker image against the same private database
+      - name: Test standalone public Docker image with private PostgreSQL
         run: |
           docker build -t "$IMAGE_PREFIX-demo:$TAG" .
-          docker run -d --name demo --network atelier_default -p 127.0.0.1:8081:3000 \
-            -e DB_HOST=db -e DB_USER=atelier -e DB_PASSWORD "$IMAGE_PREFIX-demo:$TAG"
+          docker run -d --name demo -p 127.0.0.1:8081:3000 "$IMAGE_PREFIX-demo:$TAG"
           trap 'docker logs demo; docker rm -f demo' EXIT
           curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8081/api/products > /dev/null
           curl -fsS http://127.0.0.1:8081/ | grep Atelier

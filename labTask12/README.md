@@ -5,6 +5,13 @@ database named `lab12`. The original lab folders are independent.
 
 ## Free Render demo
 
+For a standalone, read-only demo use a free Docker web service with root
+directory `labTask12` and Dockerfile `./Dockerfile`. Leave `DB_HOST` unset.
+The container starts a private PostgreSQL instance on a Unix socket and seeds
+a disposable catalog on every start. No persistent data is stored in this mode.
+
+### Optional managed database
+
 [Deploy the blueprint](https://dashboard.render.com/blueprint/new?repo=https://github.com/Ali-Imran92307/fullstacklabs)
 using the free web and database plans. Render builds the combined Dockerfile
 from the same revision after CI checks pass. The public demo restricts the API
