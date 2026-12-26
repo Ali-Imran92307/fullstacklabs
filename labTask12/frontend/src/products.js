@@ -3,7 +3,10 @@ const apiUrl = import.meta.env?.VITE_API_URL || 'http://localhost:3000/api';
 export async function requestProducts(options) {
   let response;
   try {
-    response = await fetch(`${apiUrl.replace(/\/$/, '')}/products`, options);
+    const url = import.meta.env?.VITE_STATIC_CATALOG === 'true'
+      ? './products.json'
+      : `${apiUrl.replace(/\/$/, '')}/products`;
+    response = await fetch(url, options);
   } catch (error) {
     if (error.name === 'AbortError') throw error;
     throw new Error('Cannot reach the store. Check that the Lab 12 API is running.');

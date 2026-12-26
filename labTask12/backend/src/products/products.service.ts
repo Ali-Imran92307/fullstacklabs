@@ -6,7 +6,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductCategory } from './product-category.enum';
 import { Product } from './product.entity';
 
-const SEED_PRODUCTS: Partial<Product>[] = [
+export const SEED_PRODUCTS: Partial<Product>[] = [
   {
     name: 'Cedar incense holder', category: ProductCategory.Home, price: 34, stock: 20,
     image: 'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=800&q=85',
