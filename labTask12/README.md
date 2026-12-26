@@ -11,6 +11,17 @@ React build with a JSON snapshot of the backend seed products. The cart and
 filters work in the browser. Publishing is disabled and checkout is simulated.
 Use Docker Compose below for the full database-backed application.
 
+## Connect Pages to hosted PostgreSQL
+
+Deploy `labTask12/backend` as a Docker service with `PUBLIC_DEMO=true` and
+`DATABASE_URL` referencing the PostgreSQL service's private connection URL.
+Use `/api/products` as the health check. Keep database credentials on the server.
+Set the GitHub Actions repository variable `ATELIER_API_URL` to the public
+HTTPS backend URL ending in `/api`, then run Atelier CI/CD on main.
+Pages checks the live catalog and CORS before publishing. With the variable
+set, product requests go directly to the API. Clearing it and rerunning
+the workflow restores the static snapshot.
+
 ## Optional Render demo
 
 For a standalone, read-only demo use a free Docker web service with root

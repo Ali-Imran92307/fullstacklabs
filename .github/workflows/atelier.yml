@@ -47,6 +47,16 @@ jobs:
           curl -fsS --retry 8 --retry-all-errors --retry-delay 2 http://127.0.0.1:8081/api/products > /dev/null
           curl -fsS http://127.0.0.1:8081/ | grep Atelier
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8081/api/products)" = 403
+      - name: Verify hosted database configuration and cross-origin catalog
+        run: |
+          docker run -d --name hosted --network atelier_default -p 127.0.0.1:8082:3000 \
+            -e PUBLIC_DEMO=true -e "DATABASE_URL=postgresql://atelier:$DB_PASSWORD@db:5432/lab12" "$IMAGE_PREFIX-backend:$TAG"
+          trap 'docker rm -f hosted' EXIT
+          curl -fsS --retry 6 --retry-all-errors --retry-delay 2 -H 'Origin: https://ali-imran92307.github.io' \
+            -D headers.txt http://127.0.0.1:8082/api/products -o catalog.json
+          grep -i 'access-control-allow-origin:' headers.txt
+          node -e "require('node:assert').equal(require('./catalog.json').length, 6)"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8082/api/products)" = 403
       - name: Diagnose failed services
         if: failure()
         run: docker compose logs --tail 80
@@ -97,7 +107,31 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: Build read-only lab demo
+      - name: Check the live catalog before switching Pages to the API
+        if: vars.ATELIER_API_URL != ''
+        env:
+          API_URL: ${{ vars.ATELIER_API_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          const url = new URL(process.env.API_URL);
+          if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+            throw new Error('Use a public HTTPS API base URL without credentials.');
+          }
+          const origin = 'https://ali-imran92307.github.io';
+          const response = await fetch(url.href.replace(/\/$/, '') + '/products', {
+            headers: { Origin: origin }, signal: AbortSignal.timeout(90000)
+          });
+          if (!response.ok || ![origin, '*'].includes(response.headers.get('access-control-allow-origin'))) {
+            throw new Error('The API is unavailable or does not allow GitHub Pages.');
+          }
+          const products = await response.json();
+          if (!Array.isArray(products) || !products.length || !products.every(p => p.name && Number.isFinite(p.price))) {
+            throw new Error('Catalog is missing or invalid.');
+          }
+          JS
+      - name: Build Pages storefront
+        env:
+          VITE_API_URL: ${{ vars.ATELIER_API_URL }}
         working-directory: labTask12
         run: sh build-static.sh
       - uses: actions/upload-pages-artifact@v3

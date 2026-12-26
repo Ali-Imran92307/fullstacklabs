@@ -1,5 +1,11 @@
 #!/bin/sh
 set -eu
+if [ -n "${VITE_API_URL:-}" ]; then
+  cd frontend
+  npm ci --include=dev
+  VITE_PUBLIC_DEMO=true VITE_STATIC_CATALOG=false npm run build -- --base=./
+  exit 0
+fi
 cd backend
 npm ci --include=dev
 npm run build

@@ -3,7 +3,7 @@ set -eu
 
 # Standalone demo uses a private Unix socket and a fresh, disposable catalog.
 # A configured DB_HOST always uses the external database instead.
-if [ -z "${DB_HOST:-}" ]; then
+if [ -z "${DB_HOST:-}" ] && [ -z "${DATABASE_URL:-}" ]; then
   export PATH="/usr/lib/postgresql/15/bin:$PATH"
   export DB_HOST="$(mktemp -d)" DB_USER=node DB_NAME=postgres
   initdb -D "$DB_HOST/data" --locale=C -E UTF8 --auth-local=trust --auth-host=reject
